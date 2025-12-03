@@ -1,0 +1,52 @@
+version: '3.8'
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: se_mosquitto
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/certs:/mosquitto/certs:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    networks:
+      - smartnet
+    ports:
+      - "1883:1883"   # optional plain MQTT (disabled by config), exposed for debugging
+      - "8883:8883"   # MQTT over TLS
+
+  sensor:
+    build: ./sensor
+    container_name: se_sensor
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=8883
+      - MQTT_TOPIC=smartenergy/sensor1/data
+      - CLIENT_ID=sensor1
+      - ANOMALY_RATE=0.05
+    depends_on:
+      - mosquitto
+    networks:
+      - smartnet
+
+  processor:
+    build: ./processor
+    container_name: se_processor
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=8883
+      - MQTT_TOPIC=smartenergy/sensor1/data
+      - CLIENT_ID=processor1
+    volumes:
+      - ./processor/data:/app/data
+    depends_on:
+      - mosquitto
+    networks:
+      - smartnet
+
+volumes:
+  mosquitto_data:
+  mosquitto_log:
+
+networks:
+  smartnet:
+    driver: bridge
